@@ -33,9 +33,6 @@ func (s *SubscribeAPI) RegisterRoutes() {
 	// SSE endpoint for real-time message subscriptions
 	api.GET("/messages/:subject", s.middleware.RequireConnection(), s.subscribeToSubject)
 
-	// REST endpoint to get subjects for autocomplete
-	api.GET("/subjects", s.middleware.RequireConnection(), s.getSubjects)
-
 	// REST endpoint to send reply messages
 	api.POST("/reply", s.middleware.RequireConnection(), s.sendReply)
 }
@@ -108,30 +105,6 @@ func (s *SubscribeAPI) subscribeToSubject(c *gin.Context) {
 			"details": err.Error(),
 		})
 	}
-}
-
-// getSubjects returns available subjects for autocomplete
-func (s *SubscribeAPI) getSubjects(c *gin.Context) {
-	_, exists := c.Get(NatsConnectionKey)
-	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not connected to NATS"})
-		return
-	}
-
-	// Get subjects from streams (this might need to be implemented in the NATS client)
-	// For now, return some common subject patterns as suggestions
-	subjects := []string{
-		"events.*",
-		"notifications.*",
-		"logs.*",
-		"metrics.*",
-		"alerts.*",
-		"system.*",
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"subjects": subjects,
-	})
 }
 
 // ReplyRequest represents the request body for sending a reply

@@ -56,7 +56,8 @@ type Monitor struct {
 	source Source
 	// shortcut: every server ever seen, by name; one removed for good keeps
 	// results partial until reconnect. Use cluster membership once we track it.
-	known map[string]ServerInfo
+	known      map[string]ServerInfo
+	lastSample Sample
 }
 
 func New(nc *nats.Conn) *Monitor { return &Monitor{nc: nc, known: map[string]ServerInfo{}} }
