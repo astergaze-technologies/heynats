@@ -401,6 +401,18 @@ export interface SubjectMap {
   listening: Record<string, Subscriber[]>;
   streams: StoredStream[];
   hidden_inboxes: number;
+  sample?: SubjectSample;
+}
+
+/** Messages per subject seen by a short opt-in subscription; stopped is unset while running. */
+export interface SubjectSample {
+  prefix: string;
+  started: string;
+  seconds: number;
+  total: number;
+  counts: Record<string, number>;
+  stopped?: 'duration' | 'max_messages' | 'rate' | 'cancelled' | 'denied';
+  error?: string;
 }
 
 export interface AccountInfo {
@@ -498,6 +510,9 @@ export const natsApi = {
   getTopology: (): Promise<Topology> => apiRequest('/nats/topology'),
 
   getSubjects: (): Promise<SubjectMap> => apiRequest('/nats/subjects'),
+
+  getSubjectSuggestions: (): Promise<{ subjects: string[] }> =>
+    apiRequest('/nats/subjects/suggestions'),
 
   getAccount: (name: string): Promise<AccountDetail> =>
     apiRequest(`/nats/accounts/${encodeURIComponent(name)}`),
@@ -806,10 +821,6 @@ export const publishApi = {
       method: 'POST',
       body: JSON.stringify(request),
     }),
-
-  // Get subject suggestions
-  getSubjects: (): Promise<{ subjects: string[] }> =>
-    apiRequest('/nats/publish/subjects'),
 };
 
 // Subscribe API interfaces
@@ -832,10 +843,6 @@ export interface ReplyMessage {
 
 // Subscribe API
 export const subscribeApi = {
-  // Get subject suggestions for autocomplete
-  getSubjects: (): Promise<{ subjects: string[] }> =>
-    apiRequest('/nats/subscribe/subjects'),
-
   // Send reply to a request message
   sendReply: (
     replySubject: string,

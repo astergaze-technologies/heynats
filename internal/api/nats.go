@@ -187,6 +187,11 @@ func (e *HeyNats) RegisterRoutes() {
 		}
 		c.JSON(http.StatusOK, m)
 	})
+	api.GET("/subjects/suggestions", e.middleware.RequireConnection(), func(c *gin.Context) {
+		conn, _ := GetNatsCredentialFromContext(c)
+		c.JSON(http.StatusOK, gin.H{"subjects": conn.Monitor.Suggestions()})
+	})
+	api.GET("/subjects/sample", e.middleware.RequireConnection(), sampleSubjects)
 	api.GET("/accounts", e.middleware.RequireConnection(), listAccounts)
 	api.GET("/accounts/:name", e.middleware.RequireConnection(), getAccount)
 	api.GET("/connections", e.middleware.RequireConnection(), listConnections)
