@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { beforeEach, expect, test, vi } from 'vitest';
 import health from '@/mocks/fixtures/jetstream-health-subjects.json';
+import subjects from '@/mocks/fixtures/subjects.json';
 import { server } from '@/mocks/setup';
 
 beforeEach(() => vi.resetModules());
@@ -55,4 +56,37 @@ test('wildcard tester', async () => {
     target: { value: 'orders.eu.west.created' },
   });
   expect(screen.getByText("no, it doesn't match")).toBeTruthy();
+});
+
+test('last sample shows flowing counts, and wildcards cannot be sampled', async () => {
+  server.use(
+    http.get('/api/nats/subjects', () =>
+      HttpResponse.json({
+        ...subjects,
+        sample: {
+          prefix: '',
+          started: new Date().toISOString(),
+          seconds: 60,
+          total: 100000,
+          counts: { 'orders.eu.created': 100000 },
+          stopped: 'max_messages',
+        },
+      })
+    )
+  );
+  await open('/dashboard/subjects');
+  const tree = within(await screen.findByRole('list', { name: 'Subjects' }));
+  const orders = tree.getByRole('button', { name: 'orders' })
+    .parentElement as HTMLElement;
+  expect(within(orders).getByText(/sampled/)).toBeTruthy();
+  expect(
+    screen.getByText(/Sampled 60s at .*stopped at 100k messages/)
+  ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Search subjects by prefix'), {
+    target: { value: 'orders.*' },
+  });
+  expect(
+    (screen.getByRole('button', { name: /Sample 60s/ }) as HTMLButtonElement)
+      .disabled
+  ).toBe(true);
 });

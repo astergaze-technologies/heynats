@@ -3,6 +3,8 @@ package monitor
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -38,6 +40,8 @@ type SubjectMap struct {
 	Streams   []StoredStream          `json:"streams"`
 	// HiddenInboxes counts reply-inbox subscriptions left out of Listening.
 	HiddenInboxes int `json:"hidden_inboxes"`
+	// Sample is the last traffic sample, if one ran.
+	Sample *Sample `json:"sample,omitempty"`
 }
 
 const maxStoredSubjects = 10_000
@@ -51,7 +55,7 @@ func (m *Monitor) Subjects() (*SubjectMap, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &SubjectMap{Source: res.Source, Partial: res.Partial, Listening: map[string][]Subscriber{}, Streams: []StoredStream{}}
+	out := &SubjectMap{Source: res.Source, Partial: res.Partial, Listening: map[string][]Subscriber{}, Streams: []StoredStream{}, Sample: m.LastSample()}
 	for _, r := range res.Replies {
 		var d struct {
 			Conns []struct {
@@ -132,4 +136,33 @@ func (m *Monitor) storedSubjects() ([]StoredStream, error) {
 		out = append(out, s)
 	}
 	return out, names.Err()
+}
+
+// shortcut: alphabetical first 1000; rank by traffic if lists grow past that.
+const maxSuggestions = 1000
+
+// Suggestions are real subjects for autocomplete: stream subjects, subscriptions
+// and the last traffic sample.
+func (m *Monitor) Suggestions() []string {
+	seen := map[string]bool{}
+	if sm, err := m.Subjects(); err == nil {
+		for s := range sm.Listening {
+			seen[s] = true
+		}
+		for _, st := range sm.Streams {
+			for _, p := range st.Subjects {
+				seen[p] = true
+			}
+			for k := range st.Counts {
+				seen[k] = true
+			}
+		}
+	}
+	if s := m.LastSample(); s != nil {
+		for k := range s.Counts {
+			seen[k] = true
+		}
+	}
+	out := slices.Sorted(maps.Keys(seen))
+	return out[:min(len(out), maxSuggestions)]
 }

@@ -49,6 +49,9 @@ export const handlers = [
   http.get('/api/nats/servers', () => HttpResponse.json(servers)),
   http.get('/api/nats/topology', () => HttpResponse.json(topology)),
   http.get('/api/nats/subjects', () => HttpResponse.json(subjects)),
+  http.get('/api/nats/subjects/suggestions', () =>
+    HttpResponse.json({ subjects: ['orders.>', 'orders.eu.created'] })
+  ),
   http.get('/api/nats/accounts', () => HttpResponse.json(accounts)),
   http.get('/api/nats/accounts/:name', ({ params }) =>
     params.name === 'USER'

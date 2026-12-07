@@ -89,9 +89,6 @@ func (p *PublishAPI) RegisterRoutes() {
 
 	// Request-Reply pattern
 	api.POST("/request", p.middleware.RequireConnection(), p.requestReply)
-
-	// Get subjects (for autocomplete/suggestions)
-	api.GET("/subjects", p.middleware.RequireConnection(), p.getSubjects)
 }
 
 func (p *PublishAPI) publishMessage(c *gin.Context) {
@@ -299,43 +296,4 @@ func requestErrorStatus(err error) int {
 	default:
 		return http.StatusBadGateway
 	}
-}
-
-func (p *PublishAPI) getSubjects(c *gin.Context) {
-	natsConn, exists := c.Get(NatsConnectionKey)
-	if !exists {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "Not connected to NATS"})
-		return
-	}
-
-	conn := natsConn.(*pkg.NATSCredential)
-
-	// Get subjects from streams (if JetStream is available)
-	subjects := make([]string, 0)
-
-	if conn.JSConn != nil {
-		streams, err := conn.ListStreams()
-		if err == nil {
-			for _, stream := range streams {
-				for _, subject := range stream.Config.Subjects {
-					subjects = append(subjects, subject)
-				}
-			}
-		}
-	}
-
-	// Add some common subject patterns for suggestions
-	commonSubjects := []string{
-		"events.user.*",
-		"logs.*",
-		"metrics.*",
-		"notifications.*",
-		"system.*",
-	}
-
-	subjects = append(subjects, commonSubjects...)
-
-	c.JSON(http.StatusOK, gin.H{
-		"subjects": subjects,
-	})
 }

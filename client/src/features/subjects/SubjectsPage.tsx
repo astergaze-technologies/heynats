@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Ear, HardDrive, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Activity, ChevronRight, Ear, HardDrive, X } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { EmptyState, LoadingState } from '@/components/PageStates';
@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useConnectionStatus } from '@/features/connection/useNATS';
 import { useJetStreamHealth } from '@/features/health/jetstream';
-import { natsApi, type SubjectMap } from '@/lib/api';
+import { natsApi, type SubjectMap, type SubjectSample } from '@/lib/api';
 import { formatCount } from '@/lib/format';
 import { isWildcard, subjectMatches, subjectsOverlap } from '@/lib/subjects';
+import { useEventSources } from '@/lib/useEventSources';
 import { useSearchQuery } from '@/lib/useSearchQuery';
 import { cn } from '@/lib/utils';
 import {
@@ -66,10 +67,115 @@ function Tester() {
   );
 }
 
+const stopReason: Record<string, string> = {
+  max_messages: 'stopped at 100k messages',
+  rate: 'stopped: over 10k msg/s',
+  cancelled: 'stopped early',
+};
+
+function sampleText(s: SubjectSample) {
+  const what = `${formatCount(s.total)} msgs${s.prefix ? ` under ${s.prefix}` : ''}`;
+  if (!s.stopped) return `Sampling… ${Math.round(s.seconds)}s, ${what}`;
+  const at = new Date(s.started).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const reason = stopReason[s.stopped];
+  return `Sampled ${Math.round(s.seconds)}s at ${at}: ${what}${reason ? ` (${reason})` : ''}`;
+}
+
+/** Opt-in: subscribes to the prefix for up to 60s and counts messages per subject. */
+function SampleControl({
+  prefix,
+  last,
+  onSample,
+}: {
+  prefix: string;
+  last?: SubjectSample;
+  onSample: (s: SubjectSample | undefined) => void;
+}) {
+  const qc = useQueryClient();
+  const { open, close } = useEventSources();
+  const [running, setRunning] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const literal = !isWildcard(prefix);
+  // Keep a finished sample on screen; drop a cut-off one so the server's copy shows.
+  const finish = (keep: boolean) => {
+    close('sample');
+    setRunning(false);
+    if (!keep) onSample(undefined);
+    qc.invalidateQueries({ queryKey: ['subjects'] });
+  };
+  const start = () => {
+    setRunning(true);
+    setFailed(false);
+    open(
+      'sample',
+      `/api/nats/subjects/sample?${new URLSearchParams({ prefix })}`,
+      {
+        onMessage: (s: SubjectSample) => {
+          onSample(s);
+          if (s.stopped) finish(true);
+        },
+        onError: () => {
+          setFailed(true);
+          finish(false);
+        },
+      }
+    );
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      {running ? (
+        <Button size="sm" variant="outline" onClick={() => finish(false)}>
+          Stop sampling
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={start}
+          disabled={!literal}
+          title={
+            literal
+              ? 'Counts messages per subject for 60s; payloads are not kept'
+              : 'Sampling needs a prefix without wildcards'
+          }
+        >
+          <Activity className="size-3.5" aria-hidden="true" />
+          Sample 60s{prefix && ` under ${prefix}`}
+        </Button>
+      )}
+      <output
+        className={cn(
+          last?.stopped === 'denied' || failed
+            ? 'text-warning'
+            : 'text-muted-foreground'
+        )}
+      >
+        {failed
+          ? 'Sampling failed; try again.'
+          : last?.stopped === 'denied'
+            ? `Can't sample: ${last.error}`
+            : last && sampleText(last)}
+      </output>
+    </div>
+  );
+}
+
 function Badges({ n }: { n: SubjectNode }) {
   const t = totals(n);
   return (
     <span className="ml-auto flex gap-2 text-xs text-muted-foreground">
+      {t.flowing > 0 && (
+        <span
+          className="inline-flex items-center gap-1"
+          title="Messages seen here and below by the last sample"
+        >
+          <Activity className="size-3.5" aria-hidden="true" />
+          {formatCount(t.flowing)} sampled
+        </span>
+      )}
       {t.listeners > 0 && (
         <span
           className="inline-flex items-center gap-1"
@@ -314,6 +420,7 @@ export function SubjectsPage() {
   const [query, setQuery] = useSearchQuery();
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [liveSample, setLiveSample] = useState<SubjectSample>();
   const selected = params.get('subject');
   const select = (path: string | null) =>
     setParams(
@@ -345,8 +452,9 @@ export function SubjectsPage() {
       </div>
     );
   }
-  const root = buildTree(data);
   const q = query.trim();
+  const sample = liveSample ?? data.sample;
+  const root = buildTree(data, sample);
   const tops = sortedChildren(root).filter(
     (c) => !q || c.path.startsWith(q) || q.startsWith(`${c.path}.`)
   );
@@ -372,6 +480,7 @@ export function SubjectsPage() {
             'Stored counts per subject need the owning account; showing stream patterns.'}
         </span>
       </div>
+      <SampleControl prefix={q} last={sample} onSample={setLiveSample} />
       <div className={cn('grid gap-3', selected && 'lg:grid-cols-[1fr_24rem]')}>
         <div className="rounded-lg border bg-card p-2">
           {tops.length === 0 ? (

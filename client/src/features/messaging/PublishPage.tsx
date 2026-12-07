@@ -1,18 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
 import { PageIntro } from '@/components/PageStates';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { publishApi } from '@/lib/api';
+import { useSubjectSuggestions } from '@/features/subjects/useSubjectSuggestions';
 import { BatchPublishForm } from './BatchPublishForm';
 import { RequestReplyForm } from './RequestReplyForm';
 import { SinglePublishForm } from './SinglePublishForm';
 
 export function PublishPage() {
-  const { data: subjectsData } = useQuery({
-    queryKey: ['publish-subjects'],
-    queryFn: publishApi.getSubjects,
-    staleTime: 5 * 60 * 1000,
-  });
-  const suggestions = subjectsData?.subjects || [];
+  const suggestions = useSubjectSuggestions();
 
   return (
     <div className="p-4 sm:p-6">

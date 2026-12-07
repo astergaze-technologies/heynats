@@ -17,6 +17,14 @@ const map: SubjectMap = {
       counts: { 'orders.eu.created': 3, 'orders.us.created': 1 },
     },
   ],
+  sample: {
+    prefix: '',
+    started: '2026-11-29T14:02:00Z',
+    seconds: 60,
+    total: 7,
+    counts: { 'orders.eu.created': 5, 'logs.app': 2 },
+    stopped: 'duration',
+  },
 };
 
 test('tree groups by token, keeps wildcards as their own nodes', () => {
@@ -35,5 +43,6 @@ test('tree groups by token, keeps wildcards as their own nodes', () => {
     listeners: 2,
     stored: 4,
     streams: 1,
+    flowing: 5,
   });
 });

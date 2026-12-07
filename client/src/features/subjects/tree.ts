@@ -1,4 +1,9 @@
-import type { StoredStream, SubjectMap, Subscriber } from '@/lib/api';
+import type {
+  StoredStream,
+  SubjectMap,
+  SubjectSample,
+  Subscriber,
+} from '@/lib/api';
 
 export interface SubjectNode {
   token: string;
@@ -10,6 +15,8 @@ export interface SubjectNode {
   stored: { stream: StoredStream; count: number }[];
   /** Streams whose subject pattern is exactly this node. */
   patternOf: StoredStream[];
+  /** Messages seen on exactly this subject by the traffic sample. */
+  flowing: number;
 }
 
 const node = (token: string, path: string): SubjectNode => ({
@@ -19,10 +26,14 @@ const node = (token: string, path: string): SubjectNode => ({
   listeners: [],
   stored: [],
   patternOf: [],
+  flowing: 0,
 });
 
 /** One node per token, so `orders.eu.created` sits under `orders` → `orders.eu`. */
-export function buildTree(map: SubjectMap): SubjectNode {
+export function buildTree(
+  map: SubjectMap,
+  sample: SubjectSample | undefined = map.sample
+): SubjectNode {
   const root = node('', '');
   const at = (subject: string) => {
     let n = root;
@@ -44,6 +55,8 @@ export function buildTree(map: SubjectMap): SubjectNode {
     for (const [subject, count] of Object.entries(s.counts ?? {}))
       at(subject).stored.push({ stream: s, count });
   }
+  for (const [subject, count] of Object.entries(sample?.counts ?? {}))
+    at(subject).flowing += count;
   return root;
 }
 
@@ -52,17 +65,20 @@ export function totals(n: SubjectNode): {
   listeners: number;
   stored: number;
   streams: number;
+  flowing: number;
 } {
   let listeners = n.listeners.length;
   let stored = n.stored.reduce((a, s) => a + s.count, 0);
   let streams = n.patternOf.length;
+  let flowing = n.flowing;
   for (const c of n.children.values()) {
     const t = totals(c);
     listeners += t.listeners;
     stored += t.stored;
     streams += t.streams;
+    flowing += t.flowing;
   }
-  return { listeners, stored, streams };
+  return { listeners, stored, streams, flowing };
 }
 
 export function find(root: SubjectNode, path: string): SubjectNode | undefined {
