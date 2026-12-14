@@ -31,58 +31,47 @@ func NewHeyNats(
 func (e *HeyNats) RegisterRoutes() {
 	// NATS connection endpoints
 	api := e.router
-	api.POST("/connect", e.middleware.Handle(), func(c *gin.Context) {
+	api.POST("/connect", func(c *gin.Context) {
 		var req pkg.ConnectionRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
 
-		// Check if there's already an existing connection from cookie
-		existingConn, hasConnection := c.Get(NatsConnectionKey)
-		var natsConn *pkg.NATSCredential
-		var connectionID string
-
-		if hasConnection {
-			// Use existing connection
-			natsConn = existingConn.(*pkg.NATSCredential)
-			if cID, exists := c.Get(ConnectionIDKey); exists {
-				if cIDStr, ok := cID.(string); ok {
-					connectionID = cIDStr
-					log.Println("Using existing connection for user:", connectionID)
-					// Update activity for existing connection
-					e.conns.UpdateActivity(connectionID)
-				}
-			}
-		} else {
-			// Create new connection
-			connectionID = uuid.New().String()
-			natsConn = pkg.NewNATSCredential(&req)
-
-			// Attempt to connect
-			if err := natsConn.Connect(); err != nil {
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"error":   "Failed to connect to NATS server",
-					"details": err.Error(),
-				})
-				return
-			}
-
-			// Test the connection
-			if err := natsConn.TestConnection(); err != nil {
-				natsConn.Disconnect()
-				c.JSON(http.StatusUnauthorized, gin.H{
-					"error":   "Connection test failed",
-					"details": err.Error(),
-				})
-				return
-			}
-
-			// Store the connection and set HTTP-only cookie
-			e.conns.AddConnection(connectionID, natsConn, &req)
-
-			setSessionCookie(c, connectionID, 3600*24)
+		oldID, _ := c.Cookie(ConnectionIDKey)
+		if config, ok := e.conns.GetConfig(oldID); ok && *config == req {
+			log.Println("Using existing connection for user:", oldID)
+			e.conns.UpdateActivity(oldID)
+			c.JSON(http.StatusOK, gin.H{
+				"message":   "Successfully connected to NATS server",
+				"connected": true,
+			})
+			return
 		}
+
+		natsConn := pkg.NewNATSCredential(&req)
+		if err := natsConn.Connect(); err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error":   "Failed to connect to NATS server",
+				"details": err.Error(),
+			})
+			return
+		}
+
+		if err := natsConn.TestConnection(); err != nil {
+			natsConn.Disconnect()
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error":   "Connection test failed",
+				"details": err.Error(),
+			})
+			return
+		}
+
+		e.conns.RemoveConnection(oldID)
+		connectionID := uuid.New().String()
+		e.conns.AddConnection(connectionID, natsConn, &req)
+		setSessionCookie(c, connectionID, 3600*24)
+
 		c.JSON(http.StatusOK, gin.H{
 			"message":   "Successfully connected to NATS server",
 			"connected": true,
@@ -174,6 +163,61 @@ func (e *HeyNats) RegisterRoutes() {
 		}
 
 		c.JSON(http.StatusOK, accountInfo)
+	})
+
+	api.GET("/capabilities", e.middleware.RequireConnection(), func(c *gin.Context) {
+		conn, _ := GetNatsCredentialFromContext(c)
+		caps, err := conn.Monitor.Capabilities()
+		if err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "Failed to read server capabilities", "details": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, caps)
+	})
+
+	api.GET("/metrics", e.middleware.RequireConnection(), getMetrics)
+	api.GET("/servers", e.middleware.RequireConnection(), listServers)
+	api.GET("/topology", e.middleware.RequireConnection(), topology)
+	api.GET("/subjects", e.middleware.RequireConnection(), func(c *gin.Context) {
+		conn, _ := GetNatsCredentialFromContext(c)
+		m, err := conn.Monitor.Subjects()
+		if err != nil {
+			monitorError(c, "subjects", err)
+			return
+		}
+		c.JSON(http.StatusOK, m)
+	})
+	api.GET("/subjects/suggestions", e.middleware.RequireConnection(), func(c *gin.Context) {
+		conn, _ := GetNatsCredentialFromContext(c)
+		c.JSON(http.StatusOK, gin.H{"subjects": conn.Monitor.Suggestions()})
+	})
+	api.GET("/subjects/sample", e.middleware.RequireConnection(), sampleSubjects)
+	api.GET("/accounts", e.middleware.RequireConnection(), listAccounts)
+	api.GET("/accounts/:name", e.middleware.RequireConnection(), getAccount)
+	api.GET("/connections", e.middleware.RequireConnection(), listConnections)
+	api.GET("/connections/:server/:cid", e.middleware.RequireConnection(), getConnection)
+	api.POST("/connections/:server/:cid/kick", e.middleware.RequireConnection(), kickConnection)
+	api.GET("/diagnostics", e.middleware.RequireConnection(), diagnostics)
+	api.GET("/servers/:id/raw/:kind", e.middleware.RequireConnection(), serverRaw)
+
+	api.GET("/jetstream/health", e.middleware.RequireConnection(), func(c *gin.Context) {
+		conn, _ := GetNatsCredentialFromContext(c)
+		h, err := conn.Monitor.JetStreamHealth()
+		if err != nil {
+			monitorError(c, "JetStream health", err)
+			return
+		}
+		c.JSON(http.StatusOK, h)
+	})
+
+	api.GET("/jetstream", e.middleware.RequireConnection(), func(c *gin.Context) {
+		conn, _ := GetNatsCredentialFromContext(c)
+		js, err := conn.Monitor.JetStream()
+		if err != nil {
+			c.JSON(http.StatusBadGateway, gin.H{"error": "Failed to read JetStream usage", "details": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, js)
 	})
 
 	api.GET("/account", e.middleware.RequireConnection(), func(c *gin.Context) {

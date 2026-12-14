@@ -1,10 +1,16 @@
 import {
   BarChart3,
+  Building2,
+  Cable,
   ChevronLeft,
   Database,
   Headphones,
+  HeartPulse,
   LayoutDashboard,
+  ListTree,
+  Network,
   Send,
+  Server,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -62,10 +68,46 @@ const Sidebar = () => {
 
   const navItems = [
     {
-      name: 'Dashboard',
+      name: 'Overview',
       path: '/dashboard',
       icon: <LayoutDashboard className="h-5 w-5" />,
       exact: true,
+    },
+    {
+      name: 'Health',
+      path: '/dashboard/health',
+      icon: <HeartPulse className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Subjects',
+      path: '/dashboard/subjects',
+      icon: <ListTree className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Topology',
+      path: '/dashboard/topology',
+      icon: <Network className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Servers',
+      path: '/dashboard/servers',
+      icon: <Server className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Connections',
+      path: '/dashboard/connections',
+      icon: <Cable className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Accounts',
+      path: '/dashboard/accounts',
+      icon: <Building2 className="h-5 w-5" />,
+      exact: false,
     },
     {
       name: 'Streams',

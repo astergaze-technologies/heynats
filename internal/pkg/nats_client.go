@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/astergaze-solutions/heynats/internal/diagnose"
+	"github.com/astergaze-solutions/heynats/internal/metrics"
+	"github.com/astergaze-solutions/heynats/internal/monitor"
 	"github.com/astergaze-solutions/heynats/internal/util"
 	"github.com/dustin/go-humanize"
 	"github.com/nats-io/nats.go"
@@ -19,6 +22,9 @@ type NATSCredential struct {
 	Conn      *nats.Conn
 	JSConn    *nats.JetStreamContext
 	JetStream *jetstream.JetStream
+	Monitor   *monitor.Monitor
+	Metrics   *metrics.Sampler // set by the connection store for sessions
+	Diagnose  *diagnose.Diagnoser
 	Host      string `json:"host"`
 	Port      string `json:"port"`
 	Username  string `json:"username"`
@@ -94,8 +100,8 @@ type NATSInfo struct {
 
 type AccountInfo struct {
 	AccountInformation map[string]interface{} `json:"account_information"`
-	ConnectionLimits   map[string]interface{} `json:"connection_limits"`
-	Stats              map[string]interface{} `json:"stats"`
+	ConnectionLimits   *monitor.Connz         `json:"connection_limits"`
+	Stats              *monitor.Connz         `json:"stats"`
 	JetStreamInfo      *JSAccountInfo         `json:"jetstream_info,omitempty"`
 }
 
@@ -148,6 +154,7 @@ func (nc *NATSCredential) Connect() error {
 	}
 
 	nc.Conn = conn
+	nc.Monitor = monitor.New(conn)
 	js, err := conn.JetStream()
 	if err != nil {
 		nc.JSConn = nil
@@ -181,8 +188,15 @@ func (nc *NATSCredential) IsHealthy() bool {
 }
 
 func (nc *NATSCredential) Disconnect() {
-	if nc.Conn != nil && nc.Conn.IsConnected() {
+	if nc.Conn != nil {
 		nc.Conn.Close()
+	}
+	// After Close, so an in-flight sample fails fast instead of delaying this.
+	if nc.Metrics != nil {
+		nc.Metrics.Stop()
+	}
+	if nc.Diagnose != nil {
+		nc.Diagnose.Stop()
 	}
 }
 
@@ -215,50 +229,21 @@ func (nc *NATSCredential) GetAccountInfo() (*AccountInfo, error) {
 	if nc.Conn == nil || !nc.Conn.IsConnected() {
 		return nil, fmt.Errorf("not connected to NATS server")
 	}
-
-	// Request account info using NATS request-reply pattern
-	// This is a simplified version - in a real implementation you might need
-	// to use the NATS system account or have proper permissions
-	resp, err := nc.Conn.Request("$SYS.REQ.ACCOUNT.PING.CONNZ", nil, 2*time.Second)
+	connz, err := nc.Monitor.Connz()
 	if err != nil {
-		// If system requests are not available, return basic info
-		return &AccountInfo{
-			AccountInformation: nc.infoAction(),
-			ConnectionLimits: map[string]interface{}{
-				"max_connections":   "N/A",
-				"max_subscriptions": "N/A",
-			},
-			Stats: map[string]interface{}{
-				"connections":   "N/A",
-				"subscriptions": "N/A",
-			},
-		}, nil
+		return nil, err
 	}
-
-	var accountData map[string]interface{}
-	if err := json.Unmarshal(resp.Data, &accountData); err == nil {
-		return &AccountInfo{
-			AccountInformation: nc.infoAction(),
-			ConnectionLimits:   accountData["data"].(map[string]interface{}),
-			Stats:              accountData["data"].(map[string]interface{}),
-		}, nil
-	}
-
-	// Return basic connection info if system requests fail
-	stats := nc.Conn.Stats()
 	return &AccountInfo{
 		AccountInformation: nc.infoAction(),
-		ConnectionLimits: map[string]interface{}{
-			"max_connections": "N/A",
-		},
-		Stats: map[string]interface{}{
-			"in_msgs":    stats.InMsgs,
-			"out_msgs":   stats.OutMsgs,
-			"in_bytes":   stats.InBytes,
-			"out_bytes":  stats.OutBytes,
-			"reconnects": stats.Reconnects,
-		},
+		ConnectionLimits:   connz,
+		Stats:              connz,
 	}, nil
+}
+
+// neverExpires reports a decoded JSON expiry of 0, which decodes as float64.
+func neverExpires(expires interface{}) bool {
+	n, ok := expires.(float64)
+	return ok && n == 0
 }
 
 func (nc *NATSCredential) TestConnection() error {
@@ -322,7 +307,7 @@ func (nc *NATSCredential) infoAction() map[string]any {
 		"server_version":   nc.Conn.ConnectedServerVersion(),
 		"server_name":      nc.Conn.ConnectedServerName(),
 	}
-	if expires == 0 {
+	if neverExpires(expires) {
 		accountInfo["expires"] = "never"
 	}
 	if lip != "" && !strings.HasPrefix(lip, ip.String()) {
@@ -363,31 +348,6 @@ func (nc *NATSCredential) infoAction() map[string]any {
 // IsConnected checks if the NATS connection is active
 func (nc *NATSCredential) IsConnected() bool {
 	return nc.Conn != nil && nc.Conn.IsConnected()
-}
-
-// SubscribeToSubject subscribes to a NATS subject and calls the callback for each message
-func (nc *NATSCredential) SubscribeToSubject(subject string, callback func(data []byte, headers map[string]string)) (*nats.Subscription, error) {
-	if nc.Conn == nil || !nc.Conn.IsConnected() {
-		return nil, fmt.Errorf("not connected to NATS server")
-	}
-
-	sub, err := nc.Conn.Subscribe(subject, func(msg *nats.Msg) {
-		headers := make(map[string]string)
-		if msg.Header != nil {
-			for key, values := range msg.Header {
-				if len(values) > 0 {
-					headers[key] = values[0]
-				}
-			}
-		}
-		callback(msg.Data, headers)
-	})
-
-	if err != nil {
-		return nil, fmt.Errorf("failed to subscribe to subject %s: %w", subject, err)
-	}
-
-	return sub, nil
 }
 
 // Utility functions for JSON handling and timestamps

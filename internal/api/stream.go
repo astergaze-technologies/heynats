@@ -1,12 +1,17 @@
 package api
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/astergaze-solutions/heynats/internal/pkg"
 	"github.com/gin-gonic/gin"
+	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nats.go/jetstream"
 )
 
 type StreamAPI struct {
@@ -35,6 +40,7 @@ func (e *StreamAPI) RegisterRoutes() {
 	api.GET("/:stream/messages", e.middleware.RequireConnection(), e.GetStreamMessages)
 	api.GET("/:stream/subjects/:subject/subscribe", e.middleware.RequireConnection(), e.SubscribeToStreamSubject)
 	api.GET("/consumers/:stream", e.middleware.RequireConnection(), e.ListConsumers)
+	api.POST("/consumers/:stream/:consumer/resume", e.middleware.RequireConnection(), e.ResumeConsumer)
 	// Generic routes at the end
 	api.GET("/:stream", e.middleware.RequireConnection(), e.GetStreamInfo)
 	api.DELETE("/:stream", e.middleware.RequireConnection(), e.DeleteStream)
@@ -122,9 +128,33 @@ func (e *StreamAPI) ListConsumers(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"streams": consumers,
-		"total":   len(consumers),
+		"consumers": consumers,
+		"total":     len(consumers),
 	})
+}
+
+// ResumeConsumer handles POST /streams/consumers/:stream/:consumer/resume:
+// a paused consumer (NATS 2.11+) starts delivering again.
+func (e *StreamAPI) ResumeConsumer(c *gin.Context) {
+	conn, ok := e.GetConnection(c)
+	if !ok {
+		return
+	}
+	if f := conn.Monitor.Feature("consumers.pause"); !f.OK {
+		c.JSON(http.StatusForbidden, gin.H{"error": f.Reason})
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 5*time.Second)
+	defer cancel()
+	if _, err := (*conn.JetStream).ResumeConsumer(ctx, c.Param("stream"), c.Param("consumer")); err != nil {
+		status := http.StatusBadGateway
+		if errors.Is(err, jetstream.ErrConsumerNotFound) || errors.Is(err, jetstream.ErrStreamNotFound) {
+			status = http.StatusNotFound
+		}
+		c.JSON(status, gin.H{"error": "Failed to resume consumer", "details": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"resumed": true})
 }
 
 // CreateStream handles POST /streams endpoint
@@ -198,84 +228,28 @@ func (e *StreamAPI) SubscribeToStreamSubject(c *gin.Context) {
 		return
 	}
 
-	// Set up SSE headers
-	c.Header("Content-Type", "text/event-stream")
-	c.Header("Cache-Control", "no-cache")
-	c.Header("Connection", "keep-alive")
-	c.Header("Access-Control-Allow-Origin", "*")
-	c.Header("Access-Control-Allow-Headers", "Cache-Control")
-
-	// Create a channel for messages
-	msgChan := make(chan []byte, 100)
-	done := make(chan struct{})
-
-	// Subscribe to the subject
-	subscription, err := conn.SubscribeToSubject(subject, func(data []byte, headers map[string]string) {
-		// Create message event
-		message := map[string]interface{}{
-			"subject":   subject,
-			"data":      string(data),
-			"timestamp": pkg.GetCurrentTimestamp(),
-			"headers":   headers,
-		}
-
-		messageJSON, err := pkg.ToJSON(message)
-		if err != nil {
-			return
-		}
-
-		select {
-		case msgChan <- messageJSON:
-		case <-done:
-			return
-		default:
-			// Channel is full, skip message
-		}
+	err := streamSSE(c, sseSubscription{
+		conn:    conn,
+		subject: subject,
+		connected: map[string]any{
+			"type":    "connected",
+			"subject": subject,
+			"stream":  streamName,
+		},
+		event: func(msg *nats.Msg) map[string]any {
+			return map[string]any{
+				"subject":   subject,
+				"data":      string(msg.Data),
+				"timestamp": pkg.GetCurrentTimestamp(),
+				"headers":   firstHeaderValues(msg.Header),
+			}
+		},
 	})
-
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":   "Failed to subscribe to subject",
 			"details": err.Error(),
 		})
-		return
-	}
-
-	// Clean up subscription when done
-	defer func() {
-		close(done)
-		if subscription != nil {
-			subscription.Unsubscribe()
-		}
-		close(msgChan)
-	}()
-
-	// Send initial connection message
-	c.Writer.WriteString("data: " + string(pkg.MustToJSON(map[string]interface{}{
-		"type":      "connected",
-		"subject":   subject,
-		"stream":    streamName,
-		"timestamp": pkg.GetCurrentTimestamp(),
-	})) + "\n\n")
-	c.Writer.Flush()
-
-	// Handle client disconnect
-	clientGone := c.Writer.CloseNotify()
-
-	// Stream messages
-	for {
-		select {
-		case <-clientGone:
-			return
-		case message, ok := <-msgChan:
-			if !ok {
-				return
-			}
-			c.Writer.WriteString("data: " + string(message) + "\n\n")
-			if flusher, ok := c.Writer.(http.Flusher); ok {
-				flusher.Flush()
-			}
-		}
 	}
 }
 

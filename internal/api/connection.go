@@ -6,6 +6,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/astergaze-solutions/heynats/internal/diagnose"
+	"github.com/astergaze-solutions/heynats/internal/metrics"
 	"github.com/astergaze-solutions/heynats/internal/pkg"
 )
 
@@ -18,6 +20,8 @@ type ConnectionInfo struct {
 type ConnectionStoreConfig struct {
 	IdleTimeout   time.Duration // How long to keep idle connections
 	CheckInterval time.Duration // How often to check for idle connections
+	// MetricsInterval is how often each session samples metrics; 0 = off.
+	MetricsInterval time.Duration
 }
 
 type NatsConnectionStore struct {
@@ -25,6 +29,7 @@ type NatsConnectionStore struct {
 	mutex         sync.RWMutex
 	idleTimeout   time.Duration
 	checkInterval time.Duration
+	metrics       time.Duration
 	ctx           context.Context
 	cancel        context.CancelFunc
 }
@@ -42,6 +47,7 @@ func NewNatsConnectionWithConfig(config ConnectionStoreConfig) *NatsConnectionSt
 		nastsConns:    make(map[string]*ConnectionInfo),
 		idleTimeout:   config.IdleTimeout,
 		checkInterval: config.CheckInterval,
+		metrics:       config.MetricsInterval,
 		ctx:           ctx,
 		cancel:        cancel,
 	}
@@ -57,6 +63,7 @@ func NewNatsConnectionWithConfig(config ConnectionStoreConfig) *NatsConnectionSt
 
 // AddConnection adds a new connection with activity tracking
 func (n *NatsConnectionStore) AddConnection(id string, conn *pkg.NATSCredential, config *pkg.ConnectionRequest) {
+	n.startMetrics(conn, nil)
 	n.mutex.Lock()
 	defer n.mutex.Unlock()
 
@@ -65,6 +72,18 @@ func (n *NatsConnectionStore) AddConnection(id string, conn *pkg.NATSCredential,
 		LastActivity: time.Now(),
 		Config:       config,
 	}
+}
+
+// GetConfig returns the credentials a connection was dialed with.
+func (n *NatsConnectionStore) GetConfig(id string) (*pkg.ConnectionRequest, bool) {
+	n.mutex.RLock()
+	defer n.mutex.RUnlock()
+
+	connInfo, exists := n.nastsConns[id]
+	if !exists {
+		return nil, false
+	}
+	return connInfo.Config, true
 }
 
 // GetConnection retrieves a connection and updates its activity timestamp
@@ -83,47 +102,72 @@ func (n *NatsConnectionStore) GetConnection(id string) (*pkg.NATSCredential, boo
 	return connInfo.Connection, true
 }
 
-// GetOrReconnect retrieves a connection, reconnecting if necessary
+// GetOrReconnect never does network I/O while holding the lock. nats.go
+// reconnects on its own, so only a closed connection is dialed again.
 func (n *NatsConnectionStore) GetOrReconnect(id string) (*pkg.NATSCredential, bool, error) {
+	n.mutex.Lock()
+	connInfo, exists := n.nastsConns[id]
+	if !exists {
+		n.mutex.Unlock()
+		return nil, false, nil
+	}
+	connInfo.LastActivity = time.Now()
+	old := connInfo.Connection
+	config := connInfo.Config
+	n.mutex.Unlock()
+
+	if old != nil && old.Conn != nil && !old.Conn.IsClosed() {
+		return old, true, nil
+	}
+
+	log.Printf("Reconnecting to NATS server for connection %s", id)
+	newConn := pkg.NewNATSCredential(config)
+	err := newConn.Connect()
+
 	n.mutex.Lock()
 	defer n.mutex.Unlock()
 
-	connInfo, exists := n.nastsConns[id]
-	if !exists {
-		return nil, false, nil
+	current, exists := n.nastsConns[id]
+	if !exists || current.Connection != old {
+		// Removed or already redialed by another request meanwhile.
+		closeConn(newConn)
+		if !exists {
+			return nil, false, nil
+		}
+		return current.Connection, true, nil
 	}
 
-	// Check if connection is still valid and healthy
-	if connInfo.Connection != nil && connInfo.Connection.IsHealthy() {
-		// Update last activity timestamp
-		connInfo.LastActivity = time.Now()
-		return connInfo.Connection, true, nil
-	}
-
-	// Connection is dead, attempt to reconnect
-	log.Printf("Reconnecting to NATS server for connection %s", id)
-
-	newConn := pkg.NewNATSCredential(connInfo.Config)
-
-	if err := newConn.Connect(); err != nil {
-		// Remove failed connection
+	if err != nil {
+		closeConn(old)
 		delete(n.nastsConns, id)
 		return nil, false, err
 	}
 
-	// Test the reconnection
-	if err := newConn.TestConnection(); err != nil {
-		newConn.Disconnect()
-		delete(n.nastsConns, id)
-		return nil, false, err
-	}
-
-	// Update connection info
-	connInfo.Connection = newConn
-	connInfo.LastActivity = time.Now()
-
+	n.startMetrics(newConn, old)
+	closeConn(old)
+	current.Connection = newConn
 	log.Printf("Successfully reconnected to NATS server for connection %s", id)
 	return newConn, true, nil
+}
+
+// startMetrics begins sampling and health checks for a stored session,
+// keeping prev's metric history.
+func (n *NatsConnectionStore) startMetrics(conn, prev *pkg.NATSCredential) {
+	if n.metrics == 0 || conn == nil || conn.Conn == nil {
+		return
+	}
+	var keep *metrics.Sampler
+	if prev != nil {
+		keep = prev.Metrics
+	}
+	conn.Metrics = metrics.Start(conn.Conn, conn.Monitor, n.metrics, keep)
+	conn.Diagnose = diagnose.Start(conn.Monitor, n.metrics)
+}
+
+func closeConn(conn *pkg.NATSCredential) {
+	if conn != nil {
+		conn.Disconnect()
+	}
 }
 
 // RemoveConnection removes and disconnects a specific connection
@@ -132,9 +176,7 @@ func (n *NatsConnectionStore) RemoveConnection(id string) {
 	defer n.mutex.Unlock()
 
 	if connInfo, exists := n.nastsConns[id]; exists {
-		if connInfo.Connection != nil {
-			connInfo.Connection.Disconnect()
-		}
+		closeConn(connInfo.Connection)
 		delete(n.nastsConns, id)
 	}
 }

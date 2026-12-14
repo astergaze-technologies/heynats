@@ -36,10 +36,77 @@ export const router = createBrowserRouter([
         children: [
           {
             index: true,
-            handle: { title: 'Dashboard' } satisfies RouteHandle,
+            handle: { title: 'Overview' } satisfies RouteHandle,
             ...page(
               () => import('@/features/dashboard/DashboardPage'),
               'DashboardPage'
+            ),
+          },
+          {
+            path: 'health',
+            handle: { title: 'Health' } satisfies RouteHandle,
+            ...page(() => import('@/features/health/HealthPage'), 'HealthPage'),
+          },
+          {
+            path: 'connections',
+            handle: { title: 'Connections' } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/connections/ConnectionsPage'),
+              'ConnectionsPage'
+            ),
+          },
+          {
+            path: 'accounts',
+            handle: { title: 'Accounts' } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/accounts/AccountsPage'),
+              'AccountsPage'
+            ),
+          },
+          {
+            path: 'accounts/:accountName',
+            handle: {
+              title: (p) => p.accountName ?? '',
+              parent: { label: 'Accounts', to: '/dashboard/accounts' },
+            } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/accounts/AccountDetailPage'),
+              'AccountDetailPage'
+            ),
+          },
+          {
+            path: 'subjects',
+            handle: { title: 'Subjects' } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/subjects/SubjectsPage'),
+              'SubjectsPage'
+            ),
+          },
+          {
+            path: 'topology',
+            handle: { title: 'Topology' } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/topology/TopologyPage'),
+              'TopologyPage'
+            ),
+          },
+          {
+            path: 'servers',
+            handle: { title: 'Servers' } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/servers/ServersPage'),
+              'ServersPage'
+            ),
+          },
+          {
+            path: 'servers/:serverName',
+            handle: {
+              title: (p) => p.serverName ?? '',
+              parent: { label: 'Servers', to: '/dashboard/servers' },
+            } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/servers/ServerDetailPage'),
+              'ServerDetailPage'
             ),
           },
           {

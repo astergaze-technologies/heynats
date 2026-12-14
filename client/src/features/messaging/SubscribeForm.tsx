@@ -1,11 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { AutocompleteInput } from '@/components/ui/autocomplete-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { subscribeApi } from '@/lib/api';
+import { useSubjectSuggestions } from '@/features/subjects/useSubjectSuggestions';
 import type { SubscriptionType } from './types';
 
 export type SubscribeFn = (
@@ -35,12 +34,7 @@ export function SubscribeForm({ subscribe }: { subscribe: SubscribeFn }) {
     '{"status": "received", "timestamp": "${timestamp}"}'
   );
 
-  // Get subject suggestions
-  const { data: subjectsData } = useQuery({
-    queryKey: ['subscribe-subjects'],
-    queryFn: subscribeApi.getSubjects,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
+  const suggestions = useSubjectSuggestions();
 
   const handleSubscribe = () => {
     if (!subject.trim()) return;
@@ -110,7 +104,7 @@ export function SubscribeForm({ subscribe }: { subscribe: SubscribeFn }) {
                 value={subject}
                 onChange={setSubject}
                 placeholder="e.g., events.*, orders.created"
-                suggestions={subjectsData?.subjects || []}
+                suggestions={suggestions}
                 className="w-full"
               />
             </div>
@@ -253,7 +247,7 @@ export function SubscribeForm({ subscribe }: { subscribe: SubscribeFn }) {
                   value={requestSubject}
                   onChange={setRequestSubject}
                   placeholder="e.g., api.*, service.orders.*"
-                  suggestions={subjectsData?.subjects || []}
+                  suggestions={suggestions}
                   className="w-full"
                 />
               </div>

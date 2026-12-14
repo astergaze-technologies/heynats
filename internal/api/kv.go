@@ -2,6 +2,8 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -137,6 +139,13 @@ func (e *KVAPI) CreateBucket(c *gin.Context) {
 		return
 	}
 
+	if req.History < 0 || req.History > jetstream.KeyValueMaxHistory {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": fmt.Sprintf("history must be between 0 and %d", jetstream.KeyValueMaxHistory),
+		})
+		return
+	}
+
 	kvConfig := jetstream.KeyValueConfig{
 		Bucket:  req.Bucket,
 		History: uint8(req.History),
@@ -157,7 +166,11 @@ func (e *KVAPI) CreateBucket(c *gin.Context) {
 
 	err := manager.CreateBucket(kvConfig)
 	if err != nil {
-		c.JSON(http.StatusConflict, gin.H{
+		status := http.StatusInternalServerError
+		if errors.Is(err, jetstream.ErrBucketExists) {
+			status = http.StatusConflict
+		}
+		c.JSON(status, gin.H{
 			"error":   "Failed to create bucket",
 			"details": err.Error(),
 		})
@@ -208,9 +221,9 @@ func (e *KVAPI) GetBucketKeys(c *gin.Context) {
 		return
 	}
 
-	// Parse pagination query params
+	// No pageSize returns every key; real paging comes with the KV workbench.
 	page := 0
-	pageSize := 20
+	pageSize := 0
 	if p := c.Query("page"); p != "" {
 		if pi, err := strconv.Atoi(p); err == nil && pi >= 0 {
 			page = pi
@@ -231,16 +244,12 @@ func (e *KVAPI) GetBucketKeys(c *gin.Context) {
 		return
 	}
 
-	// Apply pagination
-	start := page * pageSize
-	end := start + pageSize
-	if start >= len(entries) {
-		start = len(entries)
+	pagedEntries := entries
+	if pageSize > 0 {
+		start := min(page*pageSize, len(entries))
+		end := min(start+pageSize, len(entries))
+		pagedEntries = entries[start:end]
 	}
-	if end > len(entries) {
-		end = len(entries)
-	}
-	pagedEntries := entries[start:end]
 
 	c.JSON(http.StatusOK, gin.H{
 		"bucket":   bucket,
@@ -287,16 +296,13 @@ func (e *KVAPI) PutKeyValue(c *gin.Context) {
 		return
 	}
 
-	var actual string
-	err := json.Unmarshal(req.Value, &actual)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":   "Data Unmarshal error",
-			"details": err.Error(),
-		})
-		return
+	// Strings are stored as-is; objects, numbers etc. as their raw JSON.
+	value := []byte(req.Value)
+	var str string
+	if json.Unmarshal(req.Value, &str) == nil {
+		value = []byte(str)
 	}
-	rev, err := manager.PutValue(bucket, key, []byte(actual))
+	rev, err := manager.PutValue(bucket, key, value)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error":   "Failed to put value",
