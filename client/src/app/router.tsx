@@ -75,6 +75,11 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: 'events',
+            handle: { title: 'Events' } satisfies RouteHandle,
+            ...page(() => import('@/features/events/EventsPage'), 'EventsPage'),
+          },
+          {
             path: 'subjects',
             handle: { title: 'Subjects' } satisfies RouteHandle,
             ...page(

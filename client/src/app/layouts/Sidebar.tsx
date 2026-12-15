@@ -6,6 +6,7 @@ import {
   Database,
   Headphones,
   HeartPulse,
+  History,
   LayoutDashboard,
   ListTree,
   Network,
@@ -77,6 +78,12 @@ const Sidebar = () => {
       name: 'Health',
       path: '/dashboard/health',
       icon: <HeartPulse className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Events',
+      path: '/dashboard/events',
+      icon: <History className="h-5 w-5" />,
       exact: false,
     },
     {

@@ -3,12 +3,16 @@ package api
 import (
 	"context"
 	"log"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/astergaze-solutions/heynats/internal/diagnose"
+	"github.com/astergaze-solutions/heynats/internal/events"
 	"github.com/astergaze-solutions/heynats/internal/metrics"
+	"github.com/astergaze-solutions/heynats/internal/monitor"
 	"github.com/astergaze-solutions/heynats/internal/pkg"
+	"github.com/nats-io/nats.go"
 )
 
 type ConnectionInfo struct {
@@ -157,11 +161,21 @@ func (n *NatsConnectionStore) startMetrics(conn, prev *pkg.NATSCredential) {
 		return
 	}
 	var keep *metrics.Sampler
+	conn.Events = events.New()
 	if prev != nil {
 		keep = prev.Metrics
+		if prev.Events != nil {
+			conn.Events = prev.Events
+		}
 	}
 	conn.Metrics = metrics.Start(conn.Conn, conn.Monitor, n.metrics, keep)
 	conn.Diagnose = diagnose.Start(conn.Monitor, n.metrics)
+	// Source() asks the server, and callers may hold the store lock.
+	go func(nc *nats.Conn, mon *monitor.Monitor, log *events.Log) {
+		if err := log.Listen(nc, mon.Source() == monitor.System); err != nil {
+			slog.Debug("events: subscribe failed", "err", err)
+		}
+	}(conn.Conn, conn.Monitor, conn.Events)
 }
 
 func closeConn(conn *pkg.NATSCredential) {

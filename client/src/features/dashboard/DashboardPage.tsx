@@ -4,6 +4,7 @@ import {
   useConnectionStatus,
   useNATSInfo,
 } from '@/features/connection/useNATS';
+import { RecentEvents } from '@/features/events/RecentEvents';
 import { formatRTT } from '@/lib/utils';
 import { OpenFindings } from './OpenFindings';
 import { OverviewStats } from './OverviewStats';
@@ -70,6 +71,7 @@ export function DashboardPage() {
       <div className="grid gap-3 lg:grid-cols-2">
         <OpenFindings />
         <TopLaggingConsumers />
+        <RecentEvents />
       </div>
       <TrafficCharts />
 
