@@ -77,39 +77,49 @@ export function FindingCard({ finding: f }: { finding: Finding }) {
         {f.resource} · {f.rule_id}
       </p>
       <p className="mt-2 text-sm">{f.detail}</p>
-      {f.evidence.length > 0 && (
-        <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-          {f.evidence.map((e) => (
-            <div key={e.label} className="flex gap-2">
-              <dt className="text-muted-foreground">{e.label}</dt>
-              <dd className="font-medium tabular-nums">{e.value}</dd>
-              <dd className="text-xs text-muted-foreground">({e.source})</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {f.fixes && f.fixes.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          {f.fixes.map((x) =>
-            x.action ? (
-              <FixAction key={x.label} fix={x} />
-            ) : x.link ? (
-              <Link
-                key={x.label}
-                to={x.link}
-                className="text-primary hover:underline"
-              >
-                {x.label}
-              </Link>
-            ) : x.cli ? (
-              <span key={x.label} className="inline-flex items-center gap-2">
-                <span className="text-muted-foreground">{x.label}:</span>
-                <CopyCommand cli={x.cli} />
-              </span>
-            ) : null
-          )}
-        </div>
-      )}
+      <EvidenceList evidence={f.evidence} />
+      <Fixes fixes={f.fixes} />
     </article>
+  );
+}
+
+export function EvidenceList({ evidence }: { evidence: Finding['evidence'] }) {
+  if (evidence.length === 0) return null;
+  return (
+    <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+      {evidence.map((e) => (
+        <div key={e.label} className="flex gap-2">
+          <dt className="text-muted-foreground">{e.label}</dt>
+          <dd className="font-medium tabular-nums">{e.value}</dd>
+          <dd className="text-xs text-muted-foreground">({e.source})</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function Fixes({ fixes }: { fixes?: Finding['fixes'] }) {
+  if (!fixes?.length) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      {fixes.map((x) =>
+        x.action ? (
+          <FixAction key={x.label} fix={x} />
+        ) : x.link ? (
+          <Link
+            key={x.label}
+            to={x.link}
+            className="text-primary hover:underline"
+          >
+            {x.label}
+          </Link>
+        ) : x.cli ? (
+          <span key={x.label} className="inline-flex items-center gap-2">
+            <span className="text-muted-foreground">{x.label}:</span>
+            <CopyCommand cli={x.cli} />
+          </span>
+        ) : null
+      )}
+    </div>
   );
 }

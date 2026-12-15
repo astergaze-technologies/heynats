@@ -14,6 +14,7 @@ import {
   Route,
   Send,
   Server,
+  Stethoscope,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -80,6 +81,12 @@ const Sidebar = () => {
       name: 'Health',
       path: '/dashboard/health',
       icon: <HeartPulse className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Diagnose delivery',
+      path: '/dashboard/diagnose',
+      icon: <Stethoscope className="h-5 w-5" />,
       exact: false,
     },
     {
