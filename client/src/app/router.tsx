@@ -88,6 +88,11 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: 'trace',
+            handle: { title: 'Message trace' } satisfies RouteHandle,
+            ...page(() => import('@/features/trace/TracePage'), 'TracePage'),
+          },
+          {
             path: 'subjects',
             handle: { title: 'Subjects' } satisfies RouteHandle,
             ...page(
