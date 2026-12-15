@@ -7,6 +7,7 @@ import {
   Headphones,
   HeartPulse,
   History,
+  Inbox,
   LayoutDashboard,
   ListTree,
   Network,
@@ -84,6 +85,12 @@ const Sidebar = () => {
       name: 'Events',
       path: '/dashboard/events',
       icon: <History className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Dead letters',
+      path: '/dashboard/dead-letters',
+      icon: <Inbox className="h-5 w-5" />,
       exact: false,
     },
     {

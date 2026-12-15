@@ -200,6 +200,10 @@ func (e *HeyNats) RegisterRoutes() {
 	api.GET("/diagnostics", e.middleware.RequireConnection(), diagnostics)
 	api.GET("/events", e.middleware.RequireConnection(), listEvents)
 	api.GET("/events/live", e.middleware.RequireConnection(), liveEvents)
+	api.GET("/dead-letters", e.middleware.RequireConnection(), listDeadLetters)
+	api.POST("/dead-letters/republish", e.middleware.RequireConnection(), republishDeadLetters)
+	api.POST("/dead-letters/delete", e.middleware.RequireConnection(), deleteDeadLetters)
+	api.POST("/dead-letters/capture", e.middleware.RequireConnection(), captureDeadLetters)
 	api.GET("/servers/:id/raw/:kind", e.middleware.RequireConnection(), serverRaw)
 
 	api.GET("/jetstream/health", e.middleware.RequireConnection(), func(c *gin.Context) {

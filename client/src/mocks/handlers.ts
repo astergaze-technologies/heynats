@@ -7,6 +7,7 @@ import capabilities from './fixtures/capabilities.json';
 import detail from './fixtures/connection-detail.json';
 import connections from './fixtures/connections.json';
 import closedConnections from './fixtures/connections-closed.json';
+import deadLetters from './fixtures/dead-letters.json';
 import diagnostics from './fixtures/diagnostics.json';
 import events from './fixtures/events.json';
 import info from './fixtures/info.json';
@@ -63,6 +64,7 @@ export const handlers = [
   ),
   http.get('/api/nats/diagnostics', () => HttpResponse.json(diagnostics)),
   http.get('/api/nats/events', () => HttpResponse.json(events)),
+  http.get('/api/nats/dead-letters', () => HttpResponse.json(deadLetters)),
   http.get('/api/nats/connections', ({ request }) =>
     HttpResponse.json(
       new URL(request.url).searchParams.get('state') === 'open'
