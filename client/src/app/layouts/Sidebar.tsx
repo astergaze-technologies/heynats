@@ -15,6 +15,7 @@ import {
   Send,
   Server,
   Stethoscope,
+  Timer,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -87,6 +88,12 @@ const Sidebar = () => {
       name: 'Diagnose delivery',
       path: '/dashboard/diagnose',
       icon: <Stethoscope className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Latency probes',
+      path: '/dashboard/probes',
+      icon: <Timer className="h-5 w-5" />,
       exact: false,
     },
     {

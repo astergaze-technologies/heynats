@@ -532,6 +532,34 @@ export interface DeliveryReport {
   trace?: TraceResult;
 }
 
+export type ProbeKind = 'request' | 'publish' | 'jetstream';
+
+export interface ProbeRequest {
+  kind: ProbeKind;
+  subject?: string;
+  payload?: string;
+  count: number;
+  concurrency: number;
+  timeout_ms: number;
+  temp_stream?: boolean;
+}
+
+/** Latencies in ms over successful operations, measured from the HeyNATS host. */
+export interface ProbeResult {
+  kind: ProbeKind;
+  sent: number;
+  ok: number;
+  errors: Record<string, number>;
+  p50_ms: number;
+  p90_ms: number;
+  p99_ms: number;
+  max_ms: number;
+  min_ms: number;
+  histogram: { up_to_ms: number; count: number }[];
+  cancelled?: boolean;
+  took_ms: number;
+}
+
 export interface AccountInfo {
   account_information: AccountInformation;
   connection_limits: ConnectionLimits;
@@ -662,6 +690,13 @@ export const natsApi = {
 
   traceMessage: (req: TraceRequest): Promise<TraceResult> =>
     apiRequest('/nats/trace', { method: 'POST', body: JSON.stringify(req) }),
+
+  runProbe: (req: ProbeRequest, signal?: AbortSignal): Promise<ProbeResult> =>
+    apiRequest('/nats/probes', {
+      method: 'POST',
+      body: JSON.stringify(req),
+      signal,
+    }),
 
   diagnoseDelivery: (req: DeliveryRequest): Promise<DeliveryReport> =>
     apiRequest('/nats/diagnose/delivery', {
