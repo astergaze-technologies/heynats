@@ -1,0 +1,29 @@
+{
+  "source": "system",
+  "events": [
+    {
+      "id": 1,
+      "type": "stream.created",
+      "time": "2026-12-14T10:00:00Z",
+      "stream": "ORDERS",
+      "summary": "Stream ORDERS created",
+      "raw": { "type": "io.nats.jetstream.advisory.v1.stream_action", "stream": "ORDERS", "action": "create" }
+    },
+    {
+      "id": 2,
+      "type": "client.connect",
+      "time": "2026-12-14T10:00:05Z",
+      "server": "n1",
+      "account": "APP",
+      "summary": "worker connected to n1"
+    },
+    {
+      "id": 3,
+      "type": "consumer.max_deliveries",
+      "time": "2026-12-14T10:01:00Z",
+      "stream": "ORDERS",
+      "consumer": "processor",
+      "summary": "Message 42 hit max deliveries (5) on ORDERS/processor"
+    }
+  ]
+}

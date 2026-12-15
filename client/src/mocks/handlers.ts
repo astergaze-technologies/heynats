@@ -8,6 +8,7 @@ import detail from './fixtures/connection-detail.json';
 import connections from './fixtures/connections.json';
 import closedConnections from './fixtures/connections-closed.json';
 import diagnostics from './fixtures/diagnostics.json';
+import events from './fixtures/events.json';
 import info from './fixtures/info.json';
 import jetstream from './fixtures/jetstream.json';
 import jetstreamHealth from './fixtures/jetstream-health.json';
@@ -61,6 +62,7 @@ export const handlers = [
         : HttpResponse.json({ error: 'not found' }, { status: 404 })
   ),
   http.get('/api/nats/diagnostics', () => HttpResponse.json(diagnostics)),
+  http.get('/api/nats/events', () => HttpResponse.json(events)),
   http.get('/api/nats/connections', ({ request }) =>
     HttpResponse.json(
       new URL(request.url).searchParams.get('state') === 'open'

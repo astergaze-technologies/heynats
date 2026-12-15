@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/astergaze-solutions/heynats/internal/diagnose"
+	"github.com/astergaze-solutions/heynats/internal/events"
 	"github.com/astergaze-solutions/heynats/internal/metrics"
 	"github.com/astergaze-solutions/heynats/internal/monitor"
 	"github.com/astergaze-solutions/heynats/internal/util"
@@ -25,6 +26,7 @@ type NATSCredential struct {
 	Monitor   *monitor.Monitor
 	Metrics   *metrics.Sampler // set by the connection store for sessions
 	Diagnose  *diagnose.Diagnoser
+	Events    *events.Log
 	Host      string `json:"host"`
 	Port      string `json:"port"`
 	Username  string `json:"username"`

@@ -415,6 +415,24 @@ export interface SubjectSample {
   error?: string;
 }
 
+/** A JetStream advisory, or (system account) a client/server event; id rises by one per event. */
+export interface NatsEvent {
+  id: number;
+  type: string;
+  time: string;
+  server?: string;
+  account?: string;
+  stream?: string;
+  consumer?: string;
+  summary: string;
+  raw?: unknown;
+}
+
+export interface EventList {
+  events: NatsEvent[];
+  source: DataSource;
+}
+
 export interface AccountInfo {
   account_information: AccountInformation;
   connection_limits: ConnectionLimits;
@@ -519,6 +537,8 @@ export const natsApi = {
 
   getDiagnostics: (): Promise<DiagnosticsReport> =>
     apiRequest('/nats/diagnostics'),
+
+  getEvents: (): Promise<EventList> => apiRequest('/nats/events'),
 
   resumeConsumer: (
     stream: string,
