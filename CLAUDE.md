@@ -17,12 +17,14 @@ make cluster-up       # 3-node NATS cluster n1-n3 (4222-4224, monitor 8222-8224)
 
 go test ./...                                     # only tests: internal/util
 go test ./internal/util -run TestVersionComparison
+go test -tags acceptance ./internal/acceptance/   # Phase 1 "done when" on a 3-node cluster; NATSTEST_SERVER_BIN=<nats-server> for another version (CI: 2.10, 2.11, 2.12)
 go vet ./... && golangci-lint run ./...
 
 cd client && pnpm lint        # biome@2.2.2 check (lint:fix / format to write)
 cd client && pnpm typecheck   # tsc --noEmit
 cd client && pnpm test        # vitest + Testing Library; MSW serves /api from src/mocks/fixtures
 cd client && pnpm dev:mock    # Vite with MSW, no Go server needed
+cd client && pnpm e2e         # Playwright smoke; needs `make cluster-up` and `pnpm build` (starts `go run .` itself)
 cd client && pnpm build       # tsc -b && vite build
 ```
 

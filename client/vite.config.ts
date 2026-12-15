@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: "jsdom",
     setupFiles: ["src/mocks/setup.ts"],
+    include: ["src/**/*.test.{ts,tsx}"], // e2e/ is Playwright
     testTimeout: 15_000,
   },
   server: {

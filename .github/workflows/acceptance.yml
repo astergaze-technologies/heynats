@@ -1,0 +1,62 @@
+name: Phase 1 acceptance
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    name: acceptance (NATS ${{ matrix.nats }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # embedded = the nats-server version in go.mod, run in process.
+        nats: [embedded, 2.10.29, 2.11.17, 2.12.15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Download nats-server ${{ matrix.nats }}
+        if: matrix.nats != 'embedded'
+        run: |
+          v=${{ matrix.nats }}
+          curl -fsSL "https://github.com/nats-io/nats-server/releases/download/v$v/nats-server-v$v-linux-amd64.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          echo "NATSTEST_SERVER_BIN=$RUNNER_TEMP/nats-server-v$v-linux-amd64/nats-server" >> "$GITHUB_ENV"
+      - run: go test -race -tags acceptance -v ./internal/acceptance/
+
+  e2e:
+    name: Playwright smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: client/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+      - run: docker compose -f docker-compose.cluster.yml up -d
+      - working-directory: client
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm exec playwright install --with-deps chromium
+          pnpm e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: client/test-results/
+      - if: always()
+        run: docker compose -f docker-compose.cluster.yml down
