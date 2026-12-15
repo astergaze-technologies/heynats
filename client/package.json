@@ -11,6 +11,7 @@
     "format": "npx @biomejs/biome@2.5.14 format --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "e2e": "playwright test",
     "dev:mock": "vite --mode mock",
     "preview": "vite preview"
   },
@@ -36,6 +37,7 @@
     "uplot": "^1.6.32"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.13.6",

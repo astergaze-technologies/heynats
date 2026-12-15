@@ -29,3 +29,7 @@ nats_data
 tmp
 # Go module cache created when an editor infers GOPATH from client/src
 client/pkg
+
+# Playwright
+client/test-results/
+client/playwright-report/
