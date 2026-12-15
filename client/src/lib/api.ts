@@ -503,6 +503,35 @@ export interface TraceRequest {
   deliver: boolean;
 }
 
+export type DeliveryTarget = 'subscriber' | 'stream' | 'consumer' | 'kv';
+
+export interface DeliveryRequest {
+  target: DeliveryTarget;
+  subject?: string;
+  stream?: string;
+  consumer?: string;
+  bucket?: string;
+  key?: string;
+}
+
+export interface DeliveryCheck {
+  id: string;
+  title: string;
+  status: 'ok' | 'fail' | 'unknown';
+  detail: string;
+  evidence?: Finding['evidence'];
+  fixes?: Finding['fixes'];
+}
+
+export interface DeliveryReport {
+  subject: string;
+  target: DeliveryTarget;
+  checks: DeliveryCheck[];
+  /** Id of the first failed check: the most likely cause. */
+  cause?: string;
+  trace?: TraceResult;
+}
+
 export interface AccountInfo {
   account_information: AccountInformation;
   connection_limits: ConnectionLimits;
@@ -633,6 +662,12 @@ export const natsApi = {
 
   traceMessage: (req: TraceRequest): Promise<TraceResult> =>
     apiRequest('/nats/trace', { method: 'POST', body: JSON.stringify(req) }),
+
+  diagnoseDelivery: (req: DeliveryRequest): Promise<DeliveryReport> =>
+    apiRequest('/nats/diagnose/delivery', {
+      method: 'POST',
+      body: JSON.stringify(req),
+    }),
 
   resumeConsumer: (
     stream: string,

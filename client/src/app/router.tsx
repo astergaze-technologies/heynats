@@ -93,6 +93,14 @@ export const router = createBrowserRouter([
             ...page(() => import('@/features/trace/TracePage'), 'TracePage'),
           },
           {
+            path: 'diagnose',
+            handle: { title: "Why didn't it arrive?" } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/diagnose/DiagnosePage'),
+              'DiagnosePage'
+            ),
+          },
+          {
             path: 'subjects',
             handle: { title: 'Subjects' } satisfies RouteHandle,
             ...page(
