@@ -80,6 +80,14 @@ export const router = createBrowserRouter([
             ...page(() => import('@/features/events/EventsPage'), 'EventsPage'),
           },
           {
+            path: 'dead-letters',
+            handle: { title: 'Dead letters' } satisfies RouteHandle,
+            ...page(
+              () => import('@/features/dead-letters/DeadLettersPage'),
+              'DeadLettersPage'
+            ),
+          },
+          {
             path: 'subjects',
             handle: { title: 'Subjects' } satisfies RouteHandle,
             ...page(

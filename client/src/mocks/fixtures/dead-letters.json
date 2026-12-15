@@ -1,0 +1,35 @@
+{
+  "captured": false,
+  "capture": {
+    "name": "HEYNATS_DLQ",
+    "subjects": [
+      "$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.>",
+      "$JS.EVENT.ADVISORY.CONSUMER.MSG_TERMINATED.>"
+    ],
+    "max_age": 2592000000000000,
+    "max_bytes": 67108864
+  },
+  "items": [
+    {
+      "id": 7,
+      "time": "2026-12-15T09:10:00Z",
+      "stream": "ORDERS",
+      "consumer": "processor",
+      "seq": 42,
+      "deliveries": 5,
+      "reason": "max deliveries",
+      "subject": "orders.eu.created",
+      "data": "{\"order\":42}",
+      "headers": { "Tenant": "eu" }
+    },
+    {
+      "id": 3,
+      "time": "2026-12-15T09:00:00Z",
+      "stream": "ORDERS",
+      "consumer": "processor",
+      "seq": 7,
+      "reason": "terminated bad payload",
+      "gone": true
+    }
+  ]
+}

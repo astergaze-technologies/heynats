@@ -433,6 +433,41 @@ export interface EventList {
   source: DataSource;
 }
 
+/** A message a consumer gave up on; gone when the stream no longer holds it. */
+export interface DeadLetter {
+  id: number;
+  time: string;
+  stream: string;
+  consumer: string;
+  seq: number;
+  deliveries?: number;
+  reason: string;
+  subject?: string;
+  data?: string;
+  truncated?: boolean;
+  headers?: Record<string, string>;
+  gone?: boolean;
+}
+
+export interface DeadLetterList {
+  items: DeadLetter[];
+  captured: boolean;
+  /** The stream "Capture history" would create. */
+  capture: {
+    name: string;
+    subjects: string[];
+    max_age: number;
+    max_bytes: number;
+  };
+}
+
+export type MsgRef = { stream: string; seq: number };
+
+export interface MsgOpResult {
+  done: number;
+  failed: (MsgRef & { error: string })[];
+}
+
 export interface AccountInfo {
   account_information: AccountInformation;
   connection_limits: ConnectionLimits;
@@ -539,6 +574,27 @@ export const natsApi = {
     apiRequest('/nats/diagnostics'),
 
   getEvents: (): Promise<EventList> => apiRequest('/nats/events'),
+
+  getDeadLetters: (): Promise<DeadLetterList> =>
+    apiRequest('/nats/dead-letters'),
+
+  republishDeadLetters: (
+    items: MsgRef[],
+    subject?: string
+  ): Promise<MsgOpResult> =>
+    apiRequest('/nats/dead-letters/republish', {
+      method: 'POST',
+      body: JSON.stringify({ items, subject }),
+    }),
+
+  deleteDeadLetters: (items: MsgRef[]): Promise<MsgOpResult> =>
+    apiRequest('/nats/dead-letters/delete', {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    }),
+
+  captureDeadLetters: (): Promise<{ captured: boolean }> =>
+    apiRequest('/nats/dead-letters/capture', { method: 'POST' }),
 
   resumeConsumer: (
     stream: string,
