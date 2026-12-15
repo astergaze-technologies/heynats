@@ -101,6 +101,11 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: 'probes',
+            handle: { title: 'Latency probes' } satisfies RouteHandle,
+            ...page(() => import('@/features/probes/ProbesPage'), 'ProbesPage'),
+          },
+          {
             path: 'subjects',
             handle: { title: 'Subjects' } satisfies RouteHandle,
             ...page(
