@@ -5,7 +5,7 @@ Order follows the agreed priority: foundation first (required), then Observe & D
 
 | Phase | Theme | Product shift | Status |
 |---|---|---|---|
-| 0 | Foundation | A stable, safe base to build everything on | ☐ |
+| 0 | Foundation | A stable, safe base to build everything on | ◐ partly |
 | 1 | Observe & Debug | Snapshot → monitoring and root-cause finding | ☑ done |
 | 2 | JetStream depth | Full visibility and control of JetStream | ☐ |
 | 3 | Dev workbench | Act directly on messages | ☐ |
@@ -18,6 +18,7 @@ Order follows the agreed priority: foundation first (required), then Observe & D
 ## Phase 0: Foundation
 Must happen first. The current app has crash bugs and a design that won't scale to the features below.
 Step-by-step plan, one PR per step: [PHASE-0-FOUNDATION.md](PHASE-0-FOUNDATION.md).
+**Status: partly done.** 10 of the 11 planned steps are merged (PRs #12–#19, steps 6 and 7 went straight to develop). Still open: step 2 (lint/test CI on pull requests; only the Phase 1 acceptance workflow runs on PRs), and features the 11 steps don't cover: new connection manager, multiple connections + shareable URLs, live updates over one WebSocket, OpenAPI + generated client, local/team mode skeleton, app shell redesign, production safety, Homebrew and Helm releases (Docker images and binaries are built).
 
 | Feature | Problem it solves | How it improves HeyNATS |
 |---|---|---|

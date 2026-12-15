@@ -19,17 +19,17 @@ Each step is **one branch, one PR, tested, checked, merged and deployed** before
 
 | # | Step | Branch | Size | Status |
 |---|---|---|---|---|
-| 1 | Stop live subscriptions crashing the server | `fix/sse-subscription-crash` | S | ☐ |
-| 2 | CI workflow | `ci/checks` | S | ☐ |
-| 3 | Close NATS connections properly | `fix/connection-leaks` | S | ☐ |
-| 4 | No network calls under the global lock | `fix/connection-store-lock` | S | ☐ |
-| 5 | `/connect` with new credentials replaces the connection | `fix/connect-new-credentials` | S | ☐ |
-| 6 | Small backend bug pack | `fix/backend-bugs` | S | ☐ |
-| 7 | KV fixes (UI + API) | `fix/kv` | S | ☐ |
-| 8 | Stream fixes | `fix/streams` | S | ☐ |
-| 9 | Config, structured logs, graceful shutdown | `feat/config-logging` | M | ☐ |
-| 10 | Security basics | `fix/security-basics` | M | ☐ |
-| 11 | Dev NATS config with a system account | `chore/dev-nats-config` | S | ☐ |
+| 1 | Stop live subscriptions crashing the server | `fix/sse-subscription-crash` | S | ☑ |
+| 2 | CI workflow | `ci/checks` | S | ☐ not done: only lefthook runs these checks locally |
+| 3 | Close NATS connections properly | `fix/connection-leaks` | S | ☑ |
+| 4 | No network calls under the global lock | `fix/connection-store-lock` | S | ☑ |
+| 5 | `/connect` with new credentials replaces the connection | `fix/connect-new-credentials` | S | ☑ |
+| 6 | Small backend bug pack | `fix/backend-bugs` | S | ☑ |
+| 7 | KV fixes (UI + API) | `fix/kv` | S | ☑ |
+| 8 | Stream fixes | `fix/streams` | S | ☑ |
+| 9 | Config, structured logs, graceful shutdown | `fix/config-logging` | M | ☑ |
+| 10 | Security basics | `fix/security-basics` | M | ☑ |
+| 11 | Dev NATS config with a system account | `chore/dev-system-account` | S | ☑ |
 
 Order = severity first (crash), then the safety net (CI), then leaks and slowness, then the bugs users see, then hardening.
 
