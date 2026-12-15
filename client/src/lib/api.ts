@@ -468,6 +468,41 @@ export interface MsgOpResult {
   failed: (MsgRef & { error: string })[];
 }
 
+/** One trace event; fields depend on type: in, sm, se, si, js, eg. */
+export interface TraceStep {
+  type: 'in' | 'sm' | 'se' | 'si' | 'js' | 'eg';
+  ts: string;
+  kind: number;
+  name?: string;
+  acc?: string;
+  subj?: string;
+  from?: string;
+  to?: string;
+  stream?: string;
+  nointerest?: boolean;
+  hop?: string;
+  sub?: string;
+  queue?: string;
+  error?: string;
+}
+
+export interface TraceResult {
+  trace_only: boolean;
+  hops: { server: string; hop?: string; steps: TraceStep[] }[];
+  missing?: string[];
+  delivered: number;
+  servers: string[];
+  stored?: string[];
+  summary: string;
+}
+
+export interface TraceRequest {
+  subject: string;
+  headers?: Record<string, string>;
+  payload?: string;
+  deliver: boolean;
+}
+
 export interface AccountInfo {
   account_information: AccountInformation;
   connection_limits: ConnectionLimits;
@@ -595,6 +630,9 @@ export const natsApi = {
 
   captureDeadLetters: (): Promise<{ captured: boolean }> =>
     apiRequest('/nats/dead-letters/capture', { method: 'POST' }),
+
+  traceMessage: (req: TraceRequest): Promise<TraceResult> =>
+    apiRequest('/nats/trace', { method: 'POST', body: JSON.stringify(req) }),
 
   resumeConsumer: (
     stream: string,

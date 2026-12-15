@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   ListTree,
   Network,
+  Route,
   Send,
   Server,
 } from 'lucide-react';
@@ -91,6 +92,12 @@ const Sidebar = () => {
       name: 'Dead letters',
       path: '/dashboard/dead-letters',
       icon: <Inbox className="h-5 w-5" />,
+      exact: false,
+    },
+    {
+      name: 'Message trace',
+      path: '/dashboard/trace',
+      icon: <Route className="h-5 w-5" />,
       exact: false,
     },
     {

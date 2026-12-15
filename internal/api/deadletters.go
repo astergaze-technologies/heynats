@@ -29,8 +29,7 @@ func bindDeadLetterOp(c *gin.Context) (*deadLetterOp, bool) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "items must hold 1-100 {stream, seq}"})
 		return nil, false
 	}
-	if s := op.Subject; s != "" && (strings.ContainsAny(s, "*> \t") || strings.Contains(s, "..") ||
-		strings.HasPrefix(s, ".") || strings.HasSuffix(s, ".")) {
+	if op.Subject != "" && !literalSubject(op.Subject) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "subject must be a literal subject, without wildcards"})
 		return nil, false
 	}
@@ -60,4 +59,10 @@ func captureDeadLetters(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"captured": true})
+}
+
+// literalSubject: a subject one can publish to, without wildcards or empty tokens.
+func literalSubject(s string) bool {
+	return s != "" && !strings.ContainsAny(s, "*> \t\r\n") && !strings.Contains(s, "..") &&
+		!strings.HasPrefix(s, ".") && !strings.HasSuffix(s, ".")
 }
