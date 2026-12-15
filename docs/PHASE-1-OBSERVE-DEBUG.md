@@ -41,29 +41,29 @@ Soft requirements (the step that needs it says so): WebSocket live updates (even
 
 | # | Step | Branch | Size | Status |
 |---|---|---|---|---|
-| 1 | 3-node test cluster (dev + tests) | `chore/test-cluster` | S | ☐ |
-| 2 | Frontend test setup + fixtures | `chore/client-tests` | S | ☐ |
-| 3 | Monitoring data source + capabilities | `feat/monitor-source` | M | ☐ |
-| 4 | Gates and source badges in the UI | `feat/capability-gates` | S | ☐ |
-| 5 | Metrics sampler + history API | `feat/metrics-sampler` | M | ☐ |
-| 6 | Chart kit | `feat/chart-kit` | S | ☐ |
-| 7 | Overview page | `feat/overview` | M | ☐ |
-| 8 | Servers page | `feat/servers` | M | ☐ |
-| 9 | Diagnostics engine + Health page | `feat/health` | M | ☐ |
-| 10 | Connections explorer | `feat/connections-explorer` | M | ☐ |
-| 11 | Kick a connection | `feat/connection-kick` | S | ☐ |
-| 12 | Accounts view | `feat/accounts` | M | ☐ |
-| 13 | Topology graph | `feat/topology` | M | ☐ |
-| 14 | JetStream health | `feat/jetstream-health` | M | ☐ |
-| 15 | Consumer diagnostics | `feat/consumer-diagnostics` | M | ☐ |
-| 16 | Subject explorer | `feat/subject-explorer` | M | ☐ |
-| 17 | Traffic sampling + real subject autocomplete | `feat/subject-sampling` | S | ☐ |
-| 18 | Event collector + Events feed | `feat/events` | M | ☐ |
-| 19 | Dead letters | `feat/dead-letters` | M | ☐ |
-| 20 | Message trace (2.11+) | `feat/message-trace` | M | ☐ |
-| 21 | "Why didn't my message arrive?" wizard | `feat/delivery-wizard` | L | ☐ |
-| 22 | Latency probes | `feat/latency-probes` | M | ☐ |
-| 23 | Phase acceptance: failure scenarios + version matrix | `test/phase-1-acceptance` | M | ☐ |
+| 1 | 3-node test cluster (dev + tests) | `chore/test-cluster` | S | ☑ |
+| 2 | Frontend test setup + fixtures | `chore/client-tests` | S | ☑ |
+| 3 | Monitoring data source + capabilities | `feat/monitor-source` | M | ☑ |
+| 4 | Gates and source badges in the UI | `feat/capability-gates` | S | ☑ |
+| 5 | Metrics sampler + history API | `feat/metrics-sampler` | M | ☑ |
+| 6 | Chart kit | `feat/chart-kit` | S | ☑ |
+| 7 | Overview page | `feat/overview` | M | ☑ |
+| 8 | Servers page | `feat/servers` | M | ☑ |
+| 9 | Diagnostics engine + Health page | `feat/health` | M | ☑ |
+| 10 | Connections explorer | `feat/connections-explorer` | M | ☑ |
+| 11 | Kick a connection | `feat/connection-kick` | S | ☑ |
+| 12 | Accounts view | `feat/accounts` | M | ☑ |
+| 13 | Topology graph | `feat/topology` | M | ☑ |
+| 14 | JetStream health | `feat/jetstream-health` | M | ☑ |
+| 15 | Consumer diagnostics | `feat/consumer-diagnostics` | M | ☑ |
+| 16 | Subject explorer | `feat/subject-explorer` | M | ☑ |
+| 17 | Traffic sampling + real subject autocomplete | `feat/subject-sampling` | S | ☑ |
+| 18 | Event collector + Events feed | `feat/events` | M | ☑ |
+| 19 | Dead letters | `feat/dead-letters` | M | ☑ |
+| 20 | Message trace (2.11+) | `feat/message-trace` | M | ☑ |
+| 21 | "Why didn't my message arrive?" wizard | `feat/delivery-wizard` | L | ☑ |
+| 22 | Latency probes | `feat/latency-probes` | M | ☑ |
+| 23 | Phase acceptance: failure scenarios + version matrix | `test/phase-1-acceptance` | M | ☑ |
 
 Order = test bed first, then the data layer every screen reads from, then read-only screens (overview → servers → health → connections → accounts → topology → JetStream), then the debugging tools that combine them (diagnostics → subjects → events → trace → wizard → probes), then the proof.
 

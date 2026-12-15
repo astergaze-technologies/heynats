@@ -3,15 +3,15 @@
 Each phase lists the features with **the problem they solve** and **how they improve HeyNATS**.
 Order follows the agreed priority: foundation first (required), then Observe & Debug, JetStream depth, Dev workbench, Automate, Team mode.
 
-| Phase | Theme | Product shift |
-|---|---|---|
-| 0 | Foundation | A stable, safe base to build everything on |
-| 1 | Observe & Debug | Snapshot → monitoring and root-cause finding |
-| 2 | JetStream depth | Full visibility and control of JetStream |
-| 3 | Dev workbench | Act directly on messages |
-| 4 | Automate & multi-cluster | Repeatable and comparable across environments |
-| 5 | Team mode | Safe for whole teams |
-| Later | Extensions | Ecosystem and intelligence |
+| Phase | Theme | Product shift | Status |
+|---|---|---|---|
+| 0 | Foundation | A stable, safe base to build everything on | ☐ |
+| 1 | Observe & Debug | Snapshot → monitoring and root-cause finding | ☑ done |
+| 2 | JetStream depth | Full visibility and control of JetStream | ☐ |
+| 3 | Dev workbench | Act directly on messages | ☐ |
+| 4 | Automate & multi-cluster | Repeatable and comparable across environments | ☐ |
+| 5 | Team mode | Safe for whole teams | ☐ |
+| Later | Extensions | Ecosystem and intelligence | ☐ |
 
 ---
 
@@ -38,6 +38,7 @@ Step-by-step plan, one PR per step: [PHASE-0-FOUNDATION.md](PHASE-0-FOUNDATION.m
 ---
 
 ## Phase 1: Observe & Debug
+**Status: done.** All 23 steps done in PRs #21–#43 (#38–#43 waiting to merge); the acceptance suite proves the "done when" list on NATS 2.10, 2.11 and 2.12 in CI.
 Step-by-step plan, one PR per step: [PHASE-1-OBSERVE-DEBUG.md](PHASE-1-OBSERVE-DEBUG.md).
 
 | Feature | Problem it solves | How it improves HeyNATS |
