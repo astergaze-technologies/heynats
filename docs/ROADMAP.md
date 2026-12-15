@@ -62,6 +62,7 @@ Step-by-step plan, one PR per step: [PHASE-1-OBSERVE-DEBUG.md](PHASE-1-OBSERVE-D
 ---
 
 ## Phase 2: JetStream depth
+Step-by-step plan, one PR per step: [PHASE-2-JETSTREAM-DEPTH.md](PHASE-2-JETSTREAM-DEPTH.md).
 
 | Feature | Problem it solves | How it improves HeyNATS |
 |---|---|---|
