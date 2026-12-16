@@ -45,6 +45,12 @@ func StartCluster(t testing.TB, n int, conf string) *Cluster {
 		c.opts[i].Routes = server.RoutesFromStr(strings.Join(routes, ","))
 		c.Restart(i)
 	}
+	// JetStream calls time out until a meta leader exists; one node never elects one.
+	for deadline := time.Now().Add(20 * time.Second); n > 1 && !c.hasMetaLeader(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no JetStream meta leader")
+		}
+	}
 	t.Cleanup(func() {
 		for i := range c.Servers {
 			c.Stop(i)
@@ -94,4 +100,13 @@ func freePort(t testing.TB) int {
 	}
 	defer l.Close()
 	return l.Addr().(*net.TCPAddr).Port
+}
+
+func (c *Cluster) hasMetaLeader() bool {
+	for _, s := range c.Servers {
+		if s != nil && s.JetStreamIsLeader() {
+			return true
+		}
+	}
+	return false
 }
