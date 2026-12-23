@@ -203,7 +203,11 @@ func TestConsumerRulesOnACluster(t *testing.T) {
 			case <-stop:
 				return
 			default:
-				_, _ = flaky.Fetch(10, jetstream.FetchMaxWait(300*time.Millisecond))
+				// Fetch returns at once; draining the batch keeps this from spinning.
+				if b, err := flaky.Fetch(10, jetstream.FetchMaxWait(300*time.Millisecond)); err == nil {
+					for range b.Messages() {
+					}
+				}
 			}
 		}
 	}()
